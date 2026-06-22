@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Krypto Monitor — Dashboard IoT</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --blu:#1a3a8f;--blu2:#2554c7;--blu3:#dbeafe;--blu4:#eff6ff;
+  --red:#cc1111;--red2:#fff0f0;
+  --gld:#e8a020;--gld2:#fffbeb;
+  --grn:#16a34a;--grn2:#dcfce7;
+  --pur:#6d28d9;--pur2:#ede9fe;
+  --t1:#0f172a;--t2:#334155;--t3:#94a3b8;
+  --bg:#e8eef8;
+  --shadow:0 2px 8px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.04);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{min-height:100vh;background:var(--bg);}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;padding:12px;}
+
+.km{background:var(--bg);border-radius:14px;overflow:hidden;max-width:1280px;margin:0 auto;}
+
+/* HEADER */
+.km-hdr{background:linear-gradient(105deg,#0d1f6e 0%,#1a3a8f 45%,#9b1111 100%);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gld);position:relative;overflow:hidden;}
+.km-hdr::before{content:'';position:absolute;right:340px;top:-30px;width:150px;height:150px;background:rgba(232,160,32,0.1);border-radius:50%;pointer-events:none;}
+.km-brand{display:flex;align-items:center;gap:12px;z-index:1;}
+.km-badge{width:46px;height:46px;flex-shrink:0;background:linear-gradient(145deg,#f5c518,#c47a00);border-radius:7px 7px 16px 16px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(232,160,32,0.45);border:2px solid rgba(255,255,255,0.25);position:relative;}
+.km-badge::after{content:'';position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:16px;height:2px;background:rgba(26,58,143,0.4);border-radius:2px;}
+.km-badge-k{font-size:22px;font-weight:800;color:#0d1f6e;letter-spacing:-1px;}
+.km-brand-name{font-size:19px;font-weight:800;color:#fff;letter-spacing:-0.4px;}
+.km-brand-name em{color:var(--gld);font-style:normal;}
+.km-brand-sub{font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;}
+.km-hright{display:flex;align-items:center;gap:8px;flex-wrap:wrap;z-index:1;}
+.km-chip{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);border-radius:20px;padding:5px 12px;font-size:11px;font-weight:700;color:#fff;}
+.km-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.km-dot.on{background:#4ade80;box-shadow:0 0 7px #4ade80;}
+.km-dot.w{background:var(--gld);}
+.km-dot.e{background:#f87171;}
+.km-hbtn{background:rgba(255,255,255,0.14);border:1.5px solid rgba(255,255,255,0.28);border-radius:7px;padding:5px 11px;color:#fff;cursor:pointer;font-size:11px;font-weight:700;transition:all 0.15s;}
+.km-hbtn:hover,.km-hbtn.sel{background:var(--gld);color:var(--blu);border-color:var(--gld);}
+.km-lupd{font-size:10px;color:rgba(255,255,255,0.5);font-family:monospace;white-space:nowrap;}
+
+/* BODY */
+.km-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px;}
+
+/* ROW TOP */
+.km-row-top{display:grid;grid-template-columns:1fr 1fr 252px;gap:12px;align-items:start;}
+
+/* COIN CARDS */
+.km-coin{border-radius:12px;overflow:hidden;box-shadow:var(--shadow);position:relative;}
+.km-coin::before{content:'';position:absolute;top:0;right:0;width:64px;height:64px;border-radius:0 12px 0 100%;opacity:0.2;pointer-events:none;}
+.km-coin.btc::before{background:var(--gld);}
+.km-coin.sol::before{background:#a78bfa;}
+.km-coin-hdr{padding:10px 13px 8px;display:flex;align-items:center;justify-content:space-between;}
+.km-coin.btc .km-coin-hdr{background:linear-gradient(120deg,#b91010,#8b0000);}
+.km-coin.sol .km-coin-hdr{background:linear-gradient(120deg,#1e3a8a,#0d1f6e);}
+.km-coin-id{display:flex;align-items:center;gap:8px;}
+.km-coin-ico{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex-shrink:0;border:2px solid rgba(255,255,255,0.25);}
+.btc .km-coin-ico{background:linear-gradient(135deg,#fcd34d,#d97706);color:#7c2d12;}
+.sol .km-coin-ico{background:linear-gradient(135deg,#c4b5fd,#7c3aed);color:#fff;}
+.km-coin-sym{font-size:16px;font-weight:800;color:#fff;}
+.km-coin-full{font-size:9px;color:rgba(255,255,255,0.6);margin-top:1px;}
+.km-coin-pct{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:800;padding:3px 9px;border-radius:20px;}
+.km-coin-pct.up{background:rgba(74,222,128,0.18);color:#86efac;}
+.km-coin-pct.dn{background:rgba(248,113,113,0.18);color:#fca5a5;}
+.km-coin-pct.fl{background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);}
+.km-coin-body{background:#fff;padding:10px 13px 8px;}
+.km-coin-price{font-size:23px;font-weight:800;color:var(--t1);letter-spacing:-0.8px;}
+.km-coin-delta{font-size:10px;margin-top:2px;margin-bottom:8px;}
+.km-coin-delta.pos{color:var(--grn);}
+.km-coin-delta.neg{color:var(--red);}
+.km-coin-delta.neu{color:var(--t3);}
+.km-chart-wrap{position:relative;cursor:pointer;}
+.km-chart-wrap:hover .km-chart-hint{opacity:1;}
+.km-chart-hint{position:absolute;bottom:3px;right:5px;background:rgba(26,58,143,0.82);color:#fff;font-size:8px;font-weight:700;padding:2px 6px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity 0.2s;white-space:nowrap;}
+.km-minichart{height:50px;}
+.km-click-hint{text-align:center;font-size:8px;color:var(--blu2);font-weight:600;padding:2px 0 1px;cursor:pointer;}
+.km-coin-foot{background:#f8fafc;padding:3px 13px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #f1f5f9;}
+.km-coin-reads{font-size:9px;color:var(--t3);font-family:monospace;}
+.km-coin-hint-lnk{font-size:8px;color:var(--blu2);font-weight:700;cursor:pointer;}
+
+/* CONFIG */
+.km-cfg{background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden;}
+.km-cfg-hdr{background:linear-gradient(120deg,#b91010,#8b0000);padding:9px 13px;display:flex;align-items:center;justify-content:space-between;}
+.km-cfg-title{font-size:10px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:0.6px;}
+.km-cfg-body{padding:6px 9px;}
+.km-cfg-item{display:flex;align-items:center;justify-content:space-between;padding:4px 3px;border-bottom:0.5px solid #f1f5f9;}
+.km-cfg-item:last-child{border-bottom:none;}
+.km-cfg-lbl{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--t3);}
+.km-bval{font-size:9px;font-weight:700;padding:2px 6px;border-radius:20px;font-family:monospace;}
+.km-bval.g{background:var(--grn2);color:var(--grn);}
+.km-bval.r{background:#fee2e2;color:#b91010;}
+.km-bval.b{background:var(--blu3);color:var(--blu2);}
+.km-bval.o{background:#fef3c7;color:#d97706;}
+.km-bval.p{background:var(--pur2);color:var(--pur);}
+.km-bval.n{background:#f1f5f9;color:var(--t2);}
+
+/* COUNTDOWN */
+.km-cd{background:#fff;border-radius:10px;padding:9px 16px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow);}
+.km-cd-txt{font-size:13px;font-weight:700;color:var(--t1);white-space:nowrap;}
+.km-cd-num{color:var(--red);font-family:monospace;font-size:18px;font-weight:800;}
+.km-cd-right{flex:1;display:flex;flex-direction:column;gap:3px;}
+.km-cd-bg{height:9px;background:#e2e8f0;border-radius:5px;overflow:hidden;}
+.km-cd-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--blu2),var(--gld));transition:width 1s linear;}
+.km-cd-pct{font-size:10px;font-weight:700;color:var(--t3);text-align:right;font-family:monospace;}
+
+/* BOTTOM */
+.km-row-bot{display:grid;grid-template-columns:1fr 258px;gap:12px;align-items:start;}
+
+/* OVERVIEW */
+.km-ov{background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden;}
+.km-ov-hdr{background:linear-gradient(105deg,#0d1f6e,#1e3a8a);padding:9px 13px;display:flex;align-items:center;justify-content:space-between;}
+.km-ov-title{font-size:10px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:0.6px;display:flex;align-items:center;gap:5px;}
+.km-ov-title em{color:var(--gld);font-style:normal;text-transform:none;font-size:9px;font-weight:500;letter-spacing:0;}
+.km-ov-filters{display:flex;gap:3px;}
+.km-flt{padding:3px 8px;border-radius:5px;font-size:9px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.7);transition:all 0.15s;}
+.km-flt.on{background:var(--red);color:#fff;border-color:var(--red);}
+.km-flt:hover:not(.on){background:rgba(255,255,255,0.22);color:#fff;}
+.km-ov-body{padding:11px 13px 9px;}
+.km-ov-legend{display:flex;gap:14px;margin-bottom:7px;}
+.km-leg{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--t2);font-weight:600;}
+.km-leg-sq{width:10px;height:10px;border-radius:3px;}
+.km-ov-chart-wrap{position:relative;margin-bottom:9px;cursor:pointer;}
+.km-ov-chart-wrap:hover .km-ov-hint{opacity:1;}
+.km-ov-hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(13,31,110,0.85);color:#fff;font-size:8px;font-weight:700;padding:3px 12px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity 0.2s;white-space:nowrap;border:1px solid var(--gld);}
+.km-ov-chart{height:122px;}
+.km-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;}
+.km-stat{background:linear-gradient(135deg,#f8fafc,#f1f5f9);border-radius:8px;padding:7px 9px;border:1px solid #e2e8f0;}
+.km-stat-lbl{font-size:8px;color:var(--t3);display:flex;align-items:center;gap:3px;margin-bottom:3px;}
+.km-stat-val{font-size:12px;font-weight:800;font-family:monospace;}
+
+/* LOG */
+.km-log{background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden;}
+.km-log-hdr{background:linear-gradient(135deg,#c47a00,var(--gld));padding:9px 13px;display:flex;align-items:center;justify-content:space-between;}
+.km-log-title{font-size:10px;font-weight:800;color:var(--blu);text-transform:uppercase;letter-spacing:0.6px;display:flex;align-items:center;gap:5px;}
+.km-log-body{padding:8px 9px;max-height:250px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;}
+.km-log-body::-webkit-scrollbar{width:3px;}
+.km-log-body::-webkit-scrollbar-thumb{background:var(--blu3);border-radius:2px;}
+.km-log-item{display:flex;align-items:flex-start;gap:7px;padding:5px 7px;border-radius:7px;border-left:3px solid #e2e8f0;background:#f8fafc;}
+.km-log-item.btc{border-left-color:#d97706;background:#fffbeb;}
+.km-log-item.sol{border-left-color:var(--pur);background:#faf5ff;}
+.km-log-item.cfg{border-left-color:var(--grn);background:#f0fdf4;}
+.km-log-item.sys{border-left-color:var(--blu2);background:var(--blu4);}
+.km-log-item.alert{border-left-color:var(--red);background:var(--red2);}
+.km-log-ico{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;font-size:10px;}
+.km-log-item.btc .km-log-ico{background:#fef3c7;color:#d97706;}
+.km-log-item.sol .km-log-ico{background:var(--pur2);color:var(--pur);}
+.km-log-item.cfg .km-log-ico{background:var(--grn2);color:var(--grn);}
+.km-log-item.sys .km-log-ico{background:var(--blu3);color:var(--blu2);}
+.km-log-item.alert .km-log-ico{background:var(--red2);color:var(--red);}
+.km-log-right{flex:1;}
+.km-log-msg{font-size:10px;color:var(--t2);line-height:1.3;font-weight:500;}
+.km-log-t{font-family:monospace;font-size:9px;color:var(--t3);margin-top:1px;}
+
+/* FOOTER */
+.km-footer{background:linear-gradient(105deg,#0d1f6e,#1e3a8a);padding:7px 20px;display:flex;align-items:center;justify-content:space-between;border-top:2px solid var(--gld);}
+.km-ftxt{font-size:9px;color:rgba(255,255,255,0.45);}
+.km-fmid{font-size:11px;font-weight:800;color:var(--gld);}
+
+/* MODAL */
+.km-modal-bg{position:fixed;inset:0;background:rgba(8,18,55,0.7);backdrop-filter:blur(5px);z-index:200;display:none;align-items:center;justify-content:center;padding:12px;}
+.km-modal-bg.show{display:flex;}
+.km-modal{background:#fff;border-radius:18px;width:min(580px,98vw);max-height:92vh;overflow-y:auto;box-shadow:0 24px 70px rgba(0,0,0,0.35);border:2.5px solid var(--gld);animation:kmFadeIn 0.22s ease;}
+.km-modal::-webkit-scrollbar{width:3px;}
+.km-modal::-webkit-scrollbar-thumb{background:var(--blu3);}
+@keyframes kmFadeIn{from{opacity:0;transform:translateY(12px) scale(0.97);}to{opacity:1;transform:none;}}
+.km-modal-hdr{background:linear-gradient(105deg,#0d1f6e,#1a3a8f);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-radius:15px 15px 0 0;position:sticky;top:0;z-index:1;}
+.km-modal-badge{width:32px;height:32px;background:linear-gradient(145deg,var(--gld),#c47a00);border-radius:5px 5px 11px 11px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:var(--blu);flex-shrink:0;}
+.km-modal-titlewrap{flex:1;}
+.km-modal-title{font-size:14px;font-weight:800;color:#fff;}
+.km-modal-sub{font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;}
+.km-modal-close{background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);border-radius:8px;width:30px;height:30px;color:#fff;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;font-weight:700;transition:background 0.15s;flex-shrink:0;}
+.km-modal-close:hover{background:rgba(255,255,255,0.28);}
+.km-modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:14px;}
+.km-modal-pill{display:inline-flex;align-items:center;gap:6px;background:var(--blu3);color:var(--blu);font-size:11px;font-weight:800;padding:4px 12px;border-radius:20px;border:1.5px solid #bfdbfe;}
+.km-modal-chart-lbl{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.km-modal-chart{height:164px;}
+.km-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.km-mc{border-radius:11px;padding:12px 13px;border:1.5px solid #e2e8f0;background:linear-gradient(135deg,#f8fafc,#f1f5f9);}
+.km-mc.btc{background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fcd34d;}
+.km-mc.sol{background:linear-gradient(135deg,#faf5ff,var(--pur2));border-color:#c4b5fd;}
+.km-mc-hdr{display:flex;align-items:center;gap:6px;margin-bottom:7px;}
+.km-mc-ico{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;}
+.btc .km-mc-ico,.km-mc.btc .km-mc-ico{background:linear-gradient(135deg,#fcd34d,#d97706);color:#7c2d12;}
+.sol .km-mc-ico,.km-mc.sol .km-mc-ico{background:linear-gradient(135deg,#c4b5fd,#7c3aed);color:#fff;}
+.km-mc-sym{font-size:12px;font-weight:800;color:var(--t1);}
+.km-mc-price{font-size:20px;font-weight:800;font-family:monospace;letter-spacing:-0.5px;margin-bottom:5px;}
+.km-mc.btc .km-mc-price{color:#d97706;}
+.km-mc.sol .km-mc-price{color:var(--pur);}
+.km-mc-row{display:flex;align-items:center;justify-content:space-between;margin-top:3px;}
+.km-mc-lbl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:0.4px;}
+.km-mc-val{font-size:11px;font-weight:700;font-family:monospace;}
+.km-mc-val.up{color:var(--grn);}
+.km-mc-val.dn{color:var(--red);}
+.km-mc-val.fl{color:var(--t3);}
+.km-ttag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;margin-top:5px;}
+.km-ttag.up{background:var(--grn2);color:var(--grn);}
+.km-ttag.dn{background:#fee2e2;color:var(--red);}
+.km-ttag.fl{background:#f1f5f9;color:var(--t3);}
+.km-modal-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.km-mmi{background:var(--blu4);border-radius:9px;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--blu3);}
+.km-mmi-lbl{font-size:9px;color:var(--blu2);font-weight:600;text-transform:uppercase;letter-spacing:0.3px;}
+.km-mmi-val{font-size:11px;font-weight:800;color:var(--t1);font-family:monospace;}
+
+/* RESPONSIVE */
+@media(max-width:900px){.km-row-top{grid-template-columns:1fr 1fr;}.km-cfg{grid-column:1/-1;}}
+@media(max-width:600px){.km-row-top{grid-template-columns:1fr;}.km-row-bot{grid-template-columns:1fr;}.km-stats{grid-template-columns:1fr 1fr;}.km-hright{gap:5px;}.km-lupd{display:none;}}
+</style>
+</head>
+<body>
+
+<div class="km">
+<!-- HEADER -->
+<div class="km-hdr">
+  <div class="km-brand">
+    <div class="km-badge"><span class="km-badge-k">K</span></div>
+    <div>
+      <div class="km-brand-name">Krypto <em>Monitor</em></div>
+      <div class="km-brand-sub" id="hdrSub">Proyecto Académico IoT · Monitoreo de Criptomonedas</div>
+    </div>
+  </div>
+  <div class="km-hright">
+    <div class="km-chip"><div class="km-dot w" id="connDot"></div><span id="connTxt">Conectando</span></div>
+    <span style="font-size:15px;color:rgba(255,255,255,0.65);">📶</span>
+    <span style="font-size:15px;color:rgba(255,255,255,0.65);">☁</span>
+    <span class="km-lupd" id="lupd">—</span>
+    <button class="km-hbtn sel" id="btnLang" onclick="kmLang()">ES</button>
+    <button class="km-hbtn sel" id="btnCur" onclick="kmCur()">USD</button>
+  </div>
+</div>
+
+<div class="km-body">
+  <!-- ROW TOP -->
+  <div class="km-row-top">
+    <!-- BTC -->
+    <div class="km-coin btc">
+      <div class="km-coin-hdr">
+        <div class="km-coin-id">
+          <div class="km-coin-ico">₿</div>
+          <div><div class="km-coin-sym">BTC</div><div class="km-coin-full">Bitcoin</div></div>
+        </div>
+        <div class="km-coin-pct up" id="btcTrend">↑ 2.41%</div>
+      </div>
+      <div class="km-coin-body">
+        <div class="km-coin-price" id="btcPrice">$67,842</div>
+        <div class="km-coin-delta pos" id="btcDelta">+$1,597 desde arranque</div>
+        <div class="km-chart-wrap" onclick="kmOpenMini('BTC')">
+          <canvas class="km-minichart" id="btcChart"></canvas>
+          <div class="km-chart-hint" id="btcCHint">Clic para ampliar</div>
+        </div>
+        <div class="km-click-hint" onclick="kmOpenMini('BTC')" id="btcClickLbl">Haz clic en la gráfica para ver detalle</div>
+      </div>
+      <div class="km-coin-foot">
+        <span class="km-coin-reads" id="btcReads">24 lecturas</span>
+        <span class="km-coin-hint-lnk" onclick="kmOpenMini('BTC')" id="btcHintLnk">Ver detalle →</span>
+      </div>
+    </div>
+
+    <!-- SOL -->
+    <div class="km-coin sol">
+      <div class="km-coin-hdr">
+        <div class="km-coin-id">
+          <div class="km-coin-ico">◎</div>
+          <div><div class="km-coin-sym">SOL</div><div class="km-coin-full">Solana</div></div>
+        </div>
+        <div class="km-coin-pct dn" id="solTrend">↓ 1.28%</div>
+      </div>
+      <div class="km-coin-body">
+        <div class="km-coin-price" id="solPrice">$174.23</div>
+        <div class="km-coin-delta neg" id="solDelta">-$2.26 desde arranque</div>
+        <div class="km-chart-wrap" onclick="kmOpenMini('SOL')">
+          <canvas class="km-minichart" id="solChart"></canvas>
+          <div class="km-chart-hint" id="solCHint">Clic para ampliar</div>
+        </div>
+        <div class="km-click-hint" onclick="kmOpenMini('SOL')" id="solClickLbl">Haz clic en la gráfica para ver detalle</div>
+      </div>
+      <div class="km-coin-foot">
+        <span class="km-coin-reads" id="solReads">24 lecturas</span>
+        <span class="km-coin-hint-lnk" onclick="kmOpenMini('SOL')" id="solHintLnk">Ver detalle →</span>
+      </div>
+    </div>
+
+    <!-- CONFIG -->
+    <div class="km-cfg">
+      <div class="km-cfg-hdr">
+        <div class="km-cfg-title" id="cfgTitle">Configuración del Dispositivo</div>
+        <span style="font-size:13px;color:rgba(255,255,255,0.7);">⚙</span>
+      </div>
+      <div class="km-cfg-body" id="cfgRows"></div>
+    </div>
+  </div>
+
+  <!-- COUNTDOWN -->
+  <div class="km-cd">
+    <span style="font-size:20px;color:var(--red);">⏱</span>
+    <div class="km-cd-txt" id="cdTxt">Próxima actualización en <span class="km-cd-num" id="cdSec">24</span>s</div>
+    <div class="km-cd-right">
+      <div class="km-cd-bg"><div class="km-cd-fill" id="cdFill" style="width:80%"></div></div>
+      <div class="km-cd-pct" id="cdPct">80%</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="km-row-bot">
+    <!-- OVERVIEW -->
+    <div class="km-ov">
+      <div class="km-ov-hdr">
+        <div class="km-ov-title"><span id="ovTitle">Price Overview</span><em id="ovSince">(Since Startup)</em></div>
+        <div class="km-ov-filters" id="filterBtns"></div>
+      </div>
+      <div class="km-ov-body">
+        <div class="km-ov-legend">
+          <div class="km-leg"><div class="km-leg-sq" style="background:#d97706;"></div>BTC</div>
+          <div class="km-leg"><div class="km-leg-sq" style="background:#6d28d9;"></div>SOL</div>
+        </div>
+        <div class="km-ov-chart-wrap">
+          <canvas class="km-ov-chart" id="ovChart"></canvas>
+          <div class="km-ov-hint" id="ovHint">Haz clic en la gráfica para ver detalle de lectura</div>
+        </div>
+        <div class="km-stats">
+          <div class="km-stat"><div class="km-stat-lbl"><span style="color:#d97706;">▲</span><span id="lblBH">BTC Máx</span></div><div class="km-stat-val" id="btcHigh" style="color:#d97706;">$68,925</div></div>
+          <div class="km-stat"><div class="km-stat-lbl"><span style="color:#d97706;">▼</span><span id="lblBL">BTC Mín</span></div><div class="km-stat-val" id="btcLow" style="color:#d97706;">$64,102</div></div>
+          <div class="km-stat"><div class="km-stat-lbl"><span style="color:#6d28d9;">▲</span><span id="lblSH">SOL Máx</span></div><div class="km-stat-val" id="solHigh" style="color:#6d28d9;">$186.34</div></div>
+          <div class="km-stat"><div class="km-stat-lbl"><span style="color:#6d28d9;">▼</span><span id="lblSL">SOL Mín</span></div><div class="km-stat-val" id="solLow" style="color:#6d28d9;">$164.21</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="km-log">
+      <div class="km-log-hdr">
+        <div class="km-log-title"><span>⚡</span><span id="actTitle">Actividad Reciente</span></div>
+        <span style="font-size:13px;color:var(--blu);">📊</span>
+      </div>
+      <div class="km-log-body" id="logList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="km-footer">
+  <span class="km-ftxt">Pontificia Universidad Javeriana · Comunicaciones y Redes 2026-10</span>
+  <span class="km-fmid">⚡ Krypto Monitor</span>
+  <span class="km-ftxt">Built with care for Academic Innovation</span>
+</div>
+</div>
+
+<!-- MODAL -->
+<div class="km-modal-bg" id="kmModalBg" onclick="kmBgClick(event)">
+  <div class="km-modal" id="kmModalBox">
+    <div class="km-modal-hdr">
+      <div class="km-modal-badge" id="mBadge">K</div>
+      <div class="km-modal-titlewrap" style="margin-left:10px;">
+        <div class="km-modal-title" id="mTitle">Detalle de Lectura</div>
+        <div class="km-modal-sub" id="mSub">Krypto Monitor</div>
+      </div>
+      <button class="km-modal-close" onclick="kmClose()">✕</button>
+    </div>
+    <div class="km-modal-body" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+// ─── Config ──────────────────────────────────────────────────────────────────
+const MQTT_BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+const TOPIC_BTC   = 'cripto/precios/btc';
+const TOPIC_SOL   = 'cripto/precios/sol';
+const TOPIC_CFG   = 'cripto/config/monitor';
+const COP_RATE = 4150, IVLO = 30;
+
+// ─── Estado ───────────────────────────────────────────────────────────────────
+let lang = 'es', cur = 'USD', cd = 24, fAct = 'ALL', conn = false;
+let mChartInst = null;
+
+function genMock(base, len, vol) {
+  const h = [base];
+  for (let i = 1; i < len; i++) h.push(Math.round((h[i-1] * (1 + (Math.random() - 0.47) * vol)) * 100) / 100);
+  return h;
+}
+const BTC0 = 66245, SOL0 = 176.49;
+let datos = {
+  BTC: { h: genMock(BTC0, 24, 0.008), inicio: BTC0 },
+  SOL: { h: genMock(SOL0, 24, 0.012), inicio: SOL0 }
+};
+let cfg = { moneda1: 'BTC', moneda2: 'SOL', limite1: 70000, limite2: 200, duracion: 5, alerta_porcentaje: 2 };
+
+// ─── Traducciones ─────────────────────────────────────────────────────────────
+const TXT = {
+  es: {
+    sub: 'Proyecto Académico IoT · Monitoreo de Criptomonedas',
+    conn: 'Conectado', connecting: 'Conectando', lupd: 'Actualizado',
+    since: 'desde arranque', reads: 'lecturas',
+    nextUpd: 'Próxima actualización en', sec: 's',
+    cfgT: 'Configuración del Dispositivo', actT: 'Actividad Reciente', ovT: 'Vista General de Precios',
+    hint: 'Clic para ampliar', clickLbl: 'Haz clic en la gráfica para ver detalle',
+    hintLnk: 'Ver detalle →', ovHint: 'Haz clic en la gráfica para ver detalle de lectura',
+    cfgK: ['Intervalo', 'Activos', 'WiFi', 'MQTT', 'Buzzer', 'LED', 'Modo', 'Botón 1', 'Botón 2', 'Límite 1', 'Límite 2', 'Alerta %'],
+    on: 'Activo', off: 'Inactivo', norm: 'Normal', noLim: 'Sin límite', high: 'Máx', low: 'Mín',
+    logConn: 'Conectado al broker HiveMQ', logCfg: 'Configuración recibida',
+    btcUp: 'BTC subió', btcDn: 'BTC bajó', solUp: 'SOL subió', solDn: 'SOL bajó',
+    mTitle: 'Detalle de Lectura', mOf: 'de', mSince: 'Var. desde arranque',
+    mHora: 'Hora estimada', mReading: 'Lectura', mChart: 'Evolución de precios',
+    mUp: '↑ Subiendo', mDn: '↓ Bajando', mStable: '→ Estable', mTrend: 'Tendencia',
+    mBTC: 'Bitcoin (BTC)', mSOL: 'Solana (SOL)', mRef: 'referencia',
+  },
+  en: {
+    sub: 'Academic IoT Cryptocurrency Monitoring Project',
+    conn: 'Connected', connecting: 'Connecting', lupd: 'Updated',
+    since: 'since startup', reads: 'readings',
+    nextUpd: 'Next update in', sec: 's',
+    cfgT: 'Device Configuration', actT: 'Recent Activity', ovT: 'Price Overview',
+    hint: 'Click to expand', clickLbl: 'Click the chart to see reading detail',
+    hintLnk: 'View detail →', ovHint: 'Click the chart to see reading detail',
+    cfgK: ['Refresh Interval', 'Monitored Assets', 'WiFi Status', 'MQTT Broker', 'Buzzer State', 'LED State', 'Device Mode', 'Button 1', 'Button 2', 'Limit 1', 'Limit 2', 'Alert %'],
+    on: 'Active', off: 'Inactive', norm: 'Normal', noLim: 'No limit', high: 'High', low: 'Low',
+    logConn: 'Connected to HiveMQ broker', logCfg: 'Config received',
+    btcUp: 'BTC increased', btcDn: 'BTC decreased', solUp: 'SOL increased', solDn: 'SOL decreased',
+    mTitle: 'Reading Detail', mOf: 'of', mSince: 'Change since startup',
+    mHora: 'Estimated time', mReading: 'Reading', mChart: 'Price evolution',
+    mUp: '↑ Rising', mDn: '↓ Falling', mStable: '→ Stable', mTrend: 'Trend',
+    mBTC: 'Bitcoin (BTC)', mSOL: 'Solana (SOL)', mRef: 'reference',
+  }
+};
+function T() { return TXT[lang]; }
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function fmtS(n) {
+  if (n === null || n === undefined) return '—';
+  if (cur === 'COP') {
+    const v = Math.round(n * COP_RATE);
+    return v >= 1e9 ? '$' + (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : '$' + v.toLocaleString('es-CO');
+  }
+  return n >= 1000 ? '$' + Math.round(n).toLocaleString('en-US') : '$' + parseFloat(n).toFixed(2);
+}
+function hora() { return new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+function estHora(stepsBack) { const d = new Date(); d.setSeconds(d.getSeconds() - stepsBack * 30); return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+function trendCls(pr, ref) { return pr > ref ? 'up' : pr < ref ? 'dn' : 'fl'; }
+function trendTxt(pr, ref) { const t = T(); return pr > ref ? t.mUp : pr < ref ? t.mDn : t.mStable; }
+
+// ─── Mock logs ────────────────────────────────────────────────────────────────
+const LOGS = [
+  { msg: 'BTC subió → $67,842', tipo: 'btc', t: '11:32:36' },
+  { msg: 'Nuevas lecturas recibidas', tipo: 'sys', t: '11:32:06' },
+  { msg: 'SOL bajó → $174.23', tipo: 'sol', t: '11:31:36' },
+  { msg: 'WiFi conectado exitosamente', tipo: 'sys', t: '11:31:06' },
+  { msg: 'Alerta: SOL < $175', tipo: 'alert', t: '11:30:30' },
+  { msg: 'MQTT mensaje publicado', tipo: 'sys', t: '11:30:06' },
+  { msg: 'BTC subió → $67,105', tipo: 'btc', t: '11:29:36' },
+  { msg: 'Configuración recibida', tipo: 'cfg', t: '11:28:14' },
+];
+function renderLogs() {
+  const l = document.getElementById('logList'); l.innerHTML = '';
+  const icons = { btc: '📈', sol: '📉', cfg: '🔄', sys: '📡', alert: '🔔' };
+  LOGS.slice(0, 10).forEach(e => {
+    const d = document.createElement('div'); d.className = 'km-log-item ' + (e.tipo || 'sys');
+    d.innerHTML = '<div class="km-log-ico">' + (icons[e.tipo] || '•') + '</div><div class="km-log-right"><div class="km-log-msg">' + e.msg + '</div><div class="km-log-t">' + e.t + '</div></div>';
+    l.appendChild(d);
+  });
+}
+function addLog(msg, tipo) { LOGS.unshift({ msg, tipo, t: hora() }); if (LOGS.length > 20) LOGS.pop(); renderLogs(); }
+
+// ─── Filtros ──────────────────────────────────────────────────────────────────
+const FILTERS = ['1H', '6H', '12H', '24H', 'ALL'];
+const FLIM = { _1H: 2, _6H: 12, _12H: 24, _24H: 48, _ALL: 9999 };
+function renderFilters() {
+  const c = document.getElementById('filterBtns'); c.innerHTML = '';
+  FILTERS.forEach(f => {
+    const b = document.createElement('button');
+    b.className = 'km-flt' + (f === fAct ? ' on' : '');
+    b.textContent = f;
+    b.onclick = () => { fAct = f; renderFilters(); updateOv(); };
+    c.appendChild(b);
+  });
+}
+
+// ─── Charts ───────────────────────────────────────────────────────────────────
+function mkChart(id, color) {
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels: [], datasets: [{ data: [], borderColor: color, borderWidth: 2, pointRadius: 0, fill: true, backgroundColor: color + '22', tension: 0.4 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false, grace: '10%' } }, animation: { duration: 400 } }
+  });
+}
+const btcC = mkChart('btcChart', '#d97706'), solC = mkChart('solChart', '#6d28d9');
+
+const ovChart = new Chart(document.getElementById('ovChart'), {
+  type: 'line',
+  data: { labels: [], datasets: [
+    { label: 'BTC', data: [], borderColor: '#d97706', borderWidth: 2.5, pointRadius: 0, fill: false, tension: 0.4, yAxisID: 'y' },
+    { label: 'SOL', data: [], borderColor: '#6d28d9', borderWidth: 2.5, pointRadius: 0, fill: false, tension: 0.4, yAxisID: 'y2' }
+  ]},
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false, callbacks: { label: ctx => ctx.dataset.label + ': ' + fmtS(ctx.parsed.y) } } },
+    scales: {
+      x: { display: true, ticks: { color: '#94a3b8', font: { size: 8 }, maxTicksLimit: 6 }, grid: { color: '#f1f5f9', drawBorder: false } },
+      y: { display: true, position: 'left', ticks: { color: '#d97706', font: { size: 8 }, maxTicksLimit: 4, callback: v => cur === 'COP' ? '$' + Math.round(v * COP_RATE / 1e6) + 'M' : '$' + Math.round(v / 1000) + 'K' }, grid: { color: '#f1f5f9' } },
+      y2: { display: true, position: 'right', ticks: { color: '#6d28d9', font: { size: 8 }, maxTicksLimit: 4, callback: v => cur === 'COP' ? '$' + Math.round(v * COP_RATE / 1000) + 'K' : '$' + Math.round(v) }, grid: { drawOnChartArea: false } }
+    },
+    animation: { duration: 400 },
+    onClick: (e, els) => {
+      const lim = FLIM['_' + fAct] || 9999;
+      const bh = datos.BTC.h.slice(-lim), sh = datos.SOL.h.slice(-lim);
+      const idx = els.length ? els[0].index : bh.length - 1;
+      kmShowBoth(idx, bh, sh);
+    }
+  }
+});
+
+function updateOv() {
+  const lim = FLIM['_' + fAct] || 9999;
+  const bh = datos.BTC.h.slice(-lim), sh = datos.SOL.h.slice(-lim);
+  ovChart.data.labels = Array.from({ length: Math.max(bh.length, sh.length) }, (_, i) => 'L' + (i + 1));
+  ovChart.data.datasets[0].data = bh; ovChart.data.datasets[1].data = sh; ovChart.update();
+  if (bh.length) { document.getElementById('btcHigh').textContent = fmtS(Math.max(...bh)); document.getElementById('btcLow').textContent = fmtS(Math.min(...bh)); }
+  if (sh.length) { document.getElementById('solHigh').textContent = fmtS(Math.max(...sh)); document.getElementById('solLow').textContent = fmtS(Math.min(...sh)); }
+}
+
+// ─── Render precios ───────────────────────────────────────────────────────────
+function updatePrices() {
+  ['BTC', 'SOL'].forEach(m => {
+    const d = datos[m], pr = d.h[d.h.length - 1];
+    const pct = ((pr - d.inicio) / d.inicio * 100), delta = pr - d.inicio, mm = m.toLowerCase();
+    document.getElementById(mm + 'Price').textContent = fmtS(pr);
+    const dEl = document.getElementById(mm + 'Delta');
+    dEl.textContent = (delta >= 0 ? '+' : '') + fmtS(Math.abs(delta)) + ' ' + T().since;
+    dEl.className = 'km-coin-delta ' + (delta >= 0 ? 'pos' : 'neg');
+    const tEl = document.getElementById(mm + 'Trend');
+    tEl.textContent = (pct > 0.01 ? '↑' : pct < -0.01 ? '↓' : '—') + ' ' + Math.abs(pct).toFixed(2) + '%';
+    tEl.className = 'km-coin-pct ' + (pct > 0.01 ? 'up' : pct < -0.01 ? 'dn' : 'fl');
+    document.getElementById(mm + 'Reads').textContent = d.h.length + ' ' + T().reads;
+  });
+}
+function updateCharts() {
+  const b = datos.BTC.h.slice(-12), s = datos.SOL.h.slice(-12);
+  btcC.data.labels = b.map((_, i) => i); btcC.data.datasets[0].data = b; btcC.update();
+  solC.data.labels = s.map((_, i) => i); solC.data.datasets[0].data = s; solC.update();
+  updateOv();
+}
+function updateCd() {
+  const p = (cd / IVLO * 100);
+  document.getElementById('cdFill').style.width = p.toFixed(1) + '%';
+  document.getElementById('cdPct').textContent = Math.round(p) + '%';
+  const e = document.getElementById('cdSec'); if (e) e.textContent = cd;
+}
+
+// ─── Render config ────────────────────────────────────────────────────────────
+function renderCfg() {
+  const t = T();
+  const ids = { cfgTitle: t.cfgT, actTitle: t.actT, ovTitle: t.ovT, hdrSub: t.sub,
+    btcCHint: t.hint, solCHint: t.hint, btcClickLbl: t.clickLbl, solClickLbl: t.clickLbl,
+    btcHintLnk: t.hintLnk, solHintLnk: t.hintLnk, ovHint: t.ovHint,
+    lblBH: 'BTC ' + t.high, lblBL: 'BTC ' + t.low, lblSH: 'SOL ' + t.high, lblSL: 'SOL ' + t.low };
+  Object.entries(ids).forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.textContent = v; });
+  const vals = [
+    { v: '30' + t.sec, c: 'b' }, { v: 'BTC, SOL', c: 'n' }, { v: t.conn, c: 'g' },
+    { v: conn ? t.conn : t.connecting, c: conn ? 'g' : 'o' },
+    { v: cfg.duracion ? cfg.duracion + 's' : t.off, c: 'r' }, { v: t.on, c: 'g' }, { v: t.norm, c: 'b' },
+    { v: cfg.moneda1 || 'BTC', c: 'o' }, { v: cfg.moneda2 || 'SOL', c: 'p' },
+    { v: cfg.limite1 > 0 ? fmtS(cfg.limite1) : t.noLim, c: 'n' },
+    { v: cfg.limite2 > 0 ? fmtS(cfg.limite2) : t.noLim, c: 'n' },
+    { v: (cfg.alerta_porcentaje || 2) + '%', c: 'g' }
+  ];
+  const icons = ['🔄', '🪙', '📶', '☁', '🔊', '💡', '⚙', '👆', '👆', '🔔', '🔔', '📊'];
+  const rows = document.getElementById('cfgRows'); rows.innerHTML = '';
+  t.cfgK.forEach((lbl, i) => {
+    const row = document.createElement('div'); row.className = 'km-cfg-item';
+    row.innerHTML = '<span class="km-cfg-lbl"><span>' + icons[i] + '</span>' + lbl + '</span><span class="km-bval ' + (vals[i]?.c || 'n') + '">' + vals[i]?.v + '</span>';
+    rows.appendChild(row);
+  });
+}
+
+function updateAll() { renderCfg(); renderFilters(); updatePrices(); updateCharts(); updateCd(); }
+
+// ─── MODAL ────────────────────────────────────────────────────────────────────
+function buildModalChart(bh, sh, selIdx, c1, c2, l1, l2) {
+  if (mChartInst) { mChartInst.destroy(); mChartInst = null; }
+  const mkR = (h, idx) => h.map((_, i) => i === idx ? 9 : 0);
+  const mkC = (h, idx, col) => h.map((_, i) => i === idx ? col : 'transparent');
+  const datasets = [{
+    label: l1, data: bh, borderColor: c1, borderWidth: 2.5, fill: false, tension: 0.4, yAxisID: 'y',
+    pointRadius: mkR(bh, selIdx), pointHoverRadius: 11,
+    pointBackgroundColor: mkC(bh, selIdx, c1), pointBorderColor: mkC(bh, selIdx, c1), pointBorderWidth: 3
+  }];
+  if (sh) datasets.push({
+    label: l2, data: sh, borderColor: c2, borderWidth: 2, fill: false, tension: 0.4, borderDash: [5, 3], yAxisID: 'y2',
+    pointRadius: mkR(sh, selIdx), pointHoverRadius: 7,
+    pointBackgroundColor: mkC(sh, selIdx, c2), pointBorderColor: mkC(sh, selIdx, c2), pointBorderWidth: 2
+  });
+  const ctx = document.getElementById('mChart');
+  mChartInst = new Chart(ctx, {
+    type: 'line', data: { labels: Array.from({ length: Math.max(bh.length, sh ? sh.length : 0) }, (_, i) => 'L' + (i + 1)), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, labels: { font: { size: 10 }, boxWidth: 10, padding: 10 } }, tooltip: { mode: 'index', intersect: false, callbacks: { label: ctx => ctx.dataset.label + ': ' + fmtS(ctx.parsed.y) } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8', font: { size: 8 }, maxTicksLimit: 10 }, grid: { color: '#f3f4f6' } },
+        y: { position: 'left', ticks: { color: c1, font: { size: 8 }, callback: v => fmtS(v) }, grid: { color: '#f3f4f6' } },
+        ...(sh ? { y2: { position: 'right', ticks: { color: c2, font: { size: 8 }, callback: v => fmtS(v) }, grid: { drawOnChartArea: false } } } : {})
+      }, animation: { duration: 300 }
+    }
+  });
+}
+
+function modalBody(bPr, sPr, bPrev, sPrev, bPct, sPct, idx, total) {
+  const t = T();
+  const horaEst = estHora(total - 1 - idx);
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span class="km-modal-pill">📍 ${t.mReading} ${idx + 1} ${t.mOf} ${total}</span>
+      <span style="font-size:11px;font-weight:700;color:var(--t3);font-family:monospace;">⏰ ${horaEst}</span>
+    </div>
+    <div>
+      <div class="km-modal-chart-lbl"><span>${t.mChart}</span><span>Punto seleccionado resaltado</span></div>
+      <div class="km-modal-chart"><canvas id="mChart"></canvas></div>
+    </div>
+    <div class="km-modal-grid">
+      <div class="km-mc btc">
+        <div class="km-mc-hdr"><div class="km-mc-ico" style="background:linear-gradient(135deg,#fcd34d,#d97706);color:#7c2d12;">₿</div><div class="km-mc-sym">${t.mBTC}</div></div>
+        <div class="km-mc-price">${fmtS(bPr)}</div>
+        <div class="km-mc-row"><span class="km-mc-lbl">${t.mSince}</span><span class="km-mc-val ${trendCls(bPr, datos.BTC.inicio)}">${bPct >= 0 ? '+' : ''}${bPct.toFixed(2)}%</span></div>
+        <div><span class="km-ttag ${trendCls(bPr, bPrev)}">${trendTxt(bPr, bPrev)}</span></div>
+      </div>
+      <div class="km-mc sol">
+        <div class="km-mc-hdr"><div class="km-mc-ico" style="background:linear-gradient(135deg,#c4b5fd,#7c3aed);color:#fff;">◎</div><div class="km-mc-sym">${t.mSOL}</div></div>
+        <div class="km-mc-price">${fmtS(sPr)}</div>
+        <div class="km-mc-row"><span class="km-mc-lbl">${t.mSince}</span><span class="km-mc-val ${trendCls(sPr, datos.SOL.inicio)}">${sPct >= 0 ? '+' : ''}${sPct.toFixed(2)}%</span></div>
+        <div><span class="km-ttag ${trendCls(sPr, sPrev)}">${trendTxt(sPr, sPrev)}</span></div>
+      </div>
+    </div>
+    <div class="km-modal-meta">
+      <div class="km-mmi"><span class="km-mmi-lbl">⏰ ${t.mHora}</span><span class="km-mmi-val">${horaEst}</span></div>
+      <div class="km-mmi"><span class="km-mmi-lbl"># ${t.mReading}</span><span class="km-mmi-val">${idx + 1} / ${total}</span></div>
+    </div>
+  `;
+}
+
+function kmShowBoth(idx, bh, sh) {
+  const t = T();
+  const bPr = bh[idx] ?? bh[bh.length-1], sPr = sh[idx] ?? sh[sh.length-1];
+  const bPrev = idx > 0 ? bh[idx-1] : bPr, sPrev = idx > 0 ? sh[idx-1] : sPr;
+  const bPct = (bPr - datos.BTC.inicio) / datos.BTC.inicio * 100;
+  const sPct = (sPr - datos.SOL.inicio) / datos.SOL.inicio * 100;
+  document.getElementById('mBadge').textContent = 'K';
+  document.getElementById('mTitle').textContent = t.mTitle;
+  document.getElementById('mSub').textContent = t.mReading + ' ' + (idx+1) + ' ' + t.mOf + ' ' + Math.max(bh.length, sh.length);
+  document.getElementById('kmModalBg').classList.add('show');
+  document.getElementById('mBody').innerHTML = modalBody(bPr, sPr, bPrev, sPrev, bPct, sPct, idx, Math.max(bh.length, sh.length));
+  buildModalChart(bh, sh, idx, '#d97706', '#6d28d9', t.mBTC, t.mSOL);
+}
+
+window.kmOpenMini = function(moneda) {
+  const t = T(), isBTC = moneda === 'BTC';
+  const d = datos[moneda], dO = datos[isBTC ? 'SOL' : 'BTC'];
+  const idx = d.h.length - 1;
+  const bh = isBTC ? d.h : dO.h, sh = isBTC ? dO.h : d.h;
+  const selIdx = bh.length - 1;
+  const bPr = bh[selIdx], sPr = sh[Math.min(selIdx, sh.length-1)];
+  const bPrev = selIdx > 0 ? bh[selIdx-1] : bPr, sPrev = selIdx > 0 ? sh[Math.min(selIdx,sh.length-1)-1] ?? sPr : sPr;
+  const bPct = (bPr - datos[isBTC ? 'BTC' : 'SOL'].inicio) / datos[isBTC ? 'BTC' : 'SOL'].inicio * 100;
+  const sPct = (sPr - datos[isBTC ? 'SOL' : 'BTC'].inicio) / datos[isBTC ? 'SOL' : 'BTC'].inicio * 100;
+  document.getElementById('mBadge').textContent = isBTC ? '₿' : '◎';
+  document.getElementById('mTitle').textContent = moneda + ' · ' + t.mTitle;
+  document.getElementById('mSub').textContent = t.mReading + ' ' + d.h.length + ' ' + t.mOf + ' ' + d.h.length;
+  document.getElementById('kmModalBg').classList.add('show');
+  document.getElementById('mBody').innerHTML = modalBody(bPr, sPr, bPrev, sPrev, bPct, sPct, selIdx, d.h.length);
+  buildModalChart(bh, sh, selIdx, isBTC ? '#d97706' : '#6d28d9', isBTC ? '#6d28d9' : '#d97706', isBTC ? t.mBTC : t.mSOL, isBTC ? t.mSOL : t.mBTC);
+};
+
+window.kmClose = function() {
+  document.getElementById('kmModalBg').classList.remove('show');
+  if (mChartInst) { mChartInst.destroy(); mChartInst = null; }
+};
+window.kmBgClick = function(e) { if (e.target.id === 'kmModalBg') window.kmClose(); };
+
+window.kmLang = function() { lang = lang === 'es' ? 'en' : 'es'; document.getElementById('btnLang').textContent = lang.toUpperCase(); updateAll(); renderLogs(); };
+window.kmCur  = function() { cur = cur === 'USD' ? 'COP' : 'USD'; document.getElementById('btnCur').textContent = cur; updateAll(); };
+
+// ─── Timer ────────────────────────────────────────────────────────────────────
+setInterval(() => { if (cd > 0) cd--; else cd = IVLO; updateCd(); }, 1000);
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+renderLogs(); renderFilters(); renderCfg(); updatePrices(); updateCharts();
+
+// ─── MQTT ─────────────────────────────────────────────────────────────────────
+function conectar() {
+  if (typeof mqtt === 'undefined') { setTimeout(conectar, 600); return; }
+  const dot = document.getElementById('connDot'), sta = document.getElementById('connTxt');
+  const c = mqtt.connect(MQTT_BROKER, { clientId: 'km_' + Math.random().toString(16).slice(2, 8), clean: true, reconnectPeriod: 3000 });
+  c.on('connect', () => {
+    conn = true; dot.className = 'km-dot on'; sta.textContent = T().conn;
+    c.subscribe([TOPIC_BTC, TOPIC_SOL, TOPIC_CFG]);
+    addLog(T().logConn, 'sys'); renderCfg();
+    document.getElementById('lupd').textContent = T().lupd + ': ' + hora();
+  });
+  c.on('reconnect', () => { conn = false; dot.className = 'km-dot w'; sta.textContent = T().connecting; renderCfg(); });
+  c.on('error', () => { conn = false; dot.className = 'km-dot e'; });
+  c.on('message', (topic, payload) => {
+    const v = payload.toString();
+    if (topic === TOPIC_BTC) {
+      const pr = parseFloat(v), prev = datos.BTC.h[datos.BTC.h.length - 1];
+      datos.BTC.h.push(pr); if (datos.BTC.h.length > 48) datos.BTC.h.shift();
+      addLog((pr > prev ? T().btcUp : T().btcDn) + ' → ' + fmtS(pr), 'btc');
+      updatePrices(); updateCharts(); cd = IVLO;
+      document.getElementById('lupd').textContent = T().lupd + ': ' + hora();
+    } else if (topic === TOPIC_SOL) {
+      const pr = parseFloat(v), prev = datos.SOL.h[datos.SOL.h.length - 1];
+      datos.SOL.h.push(pr); if (datos.SOL.h.length > 48) datos.SOL.h.shift();
+      addLog((pr > prev ? T().solUp : T().solDn) + ' → ' + fmtS(pr), 'sol');
+      updatePrices(); updateCharts();
+    } else if (topic === TOPIC_CFG) {
+      try { cfg = JSON.parse(v); addLog(T().logCfg, 'cfg'); renderCfg(); } catch(e) {}
+    }
+  });
+}
+conectar();
+</script>
+</body>
+</html>
