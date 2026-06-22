@@ -126,12 +126,6 @@ All patterns are non-blocking. The firmware keeps processing MQTT messages and u
 
 ---
 
-## Demo
-
-Video: https://youtu.be/HpXQo6_U1jg
-
----
-
 ## Tech Stack
 
 `C++ (Arduino)` `Python 3.13` `MQTT` `ESP8266` `HiveMQ` `CoinGecko API` `Telegram Bot API` `WebSocket` `I2C` `ArduinoJson` `paho-mqtt`
